@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend E2E testing of Conicorn iteration 2 features: clients pipeline (3 columns), Add Client + auto-onboarding flow, Client drawer (stage mover, resend, edit/save, channels+webhooks), Settings → Onboarding builder (add/remove/save), Public /onboard/{token} no-auth form + submission, Alerts builder (create/toggle/edit/delete) and anomalies dismiss. All required data-testid selectors are present and reachable. End-state verified via direct API: created TEST_Brand_94649, edited name (\" EDIT\" persisted), moved to ACTIVE, public onboard submission auto-set onboarding_status=SUBMITTED. All 3 seeded alert rules confirmed enabled=False ('Off') by default. DELETE alert-rules API returns 200 and removes the row. No critical bugs found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_conicorn_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Consider adding a small loading state / spinner in pipeline columns while /api/clients loads — initial render shows empty columns for ~1-2s before cards appear. Not a bug, just polish.",
+    "OPTIONAL: Add data-testid attributes to the public onboard form's input fields (e.g., data-testid=onboard-field-{id}) to make automated testing of required-field validation deterministic. Currently only the submit button has testid."
+  ],
+  "critical_code_review_comments": [
+    "Clients.js renders ClientDrawer always (mounted) when drawer state is set; uses onClick on the overlay to close — clicking inside the drawer correctly stopsPropagation. Animation is via inline keyframes — fine.",
+    "Alerts.js has no confirm() before delete-rule — deletion is one-click. Consider a lightweight inline-confirm or undo toast to prevent accidental deletes.",
+    "Onboard.js submit() uses toast.error for both missing-fields and api failure — both reach the same UX. Acceptable for MVP.",
+    "Settings OnboardingBuilder renders a long list with potentially 14+ field rows — performance is OK, but consider making it sortable (drag-reorder) in a future iteration.",
+    "POST /clients seems to seed default channel webhooks per client correctly (drawer shows 7 readonly webhook URLs incl. the onboarding link)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (verified via curl on alerts/clients/onboarding endpoints)", "frontend": "100% on tested flows (login, pipeline, add client, drawer, edit, stage move, public onboard submit, alerts CRUD+toggle, onboarding builder)"},
+  "test_credentials": "demo@conicorn.app / conicorn123 (OWNER). Public onboard tokens reachable without auth via /onboard/{token}.",
+  "seed_data_creation": "Created via UI: 1 client 'TEST_Brand_94649' (now 'TEST_Brand_94649 EDIT', stage=ACTIVE, onboarding=SUBMITTED). Created via UI: 1 alert rule 'ROAS drop below 1.7x' on Maison Lumière (deleted at end of test). Glow Test Co (from previous iteration) still present in Onboarding column with status SENT.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "After /app/clients goto, ALWAYS wait_for_selector on [data-testid=column-ONBOARDING] AND wait_for_timeout(2500) before reading card counts — /api/clients takes ~1-2s and cards render lazily. For drawer, wait_for_selector('[data-testid=stage-ACTIVE]') instead of just client-drawer (drawer DIV renders before data arrives). For Edit mode, the FIRST input inside drawer is the readonly onboarding link — use 'input:not([readonly])' selector for the editable Name. For public onboard form, fill ALL non-readonly inputs + textareas and click [data-testid=onboard-submit]; success page shows 'You\\'re all set!' but DOM update may take 2-3s. Verify via GET /api/clients[i].onboarding_status == 'SUBMITTED' for ground truth. Alert rules count reads should wait 2500-3000ms after page load — load is async.",
+  "rca_of_the_issue": "N/A — no bugs. Test-script timing reads at <2s post-navigation returned 0 counts before /api/clients and /api/alerts responses arrived; backend ground-truth via curl confirms all state transitions are correct (client created, name edited, stage moved, onboarding submitted, rule created+toggled+deleted)."
+}

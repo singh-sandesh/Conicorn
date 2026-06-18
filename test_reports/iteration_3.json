@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only E2E testing of Conicorn iteration 3 (Agency vs Client scope restructure + agency mgmt). All required testids and flows verified end-to-end through the live preview URL with demo@conicorn.app/conicorn123. NAV adds Onboarding + Agency Settings items. /app/onboarding renders welcome + 14 question rows + add/remove/save working. /app/settings has exactly 4 tabs (Profile/Team/Billing/Webhooks) — Channels & Brand Voice are removed from settings as required. Profile save fires, Team invite creates real member with temp password screen (member count 4→5, screenshot confirms), Billing shows 3 plan cards + status/expiry and Switch flow updates current plan + expiry (verified Growth→Starter→Growth round-trip with toast). Webhooks shows meta_webhook_url + meta_verify_token + per-client note. Clients drawer has 4 internal tabs (Overview/Channels/Brand Voice/Campaigns); Channels tab lists all 7 per-client cards (META_ADS, WHATSAPP, INSTAGRAM, FACEBOOK_MESSENGER, GOOGLE_ADS, SHOPIFY, RAZORPAY) with connect-* buttons + 'routed via Agency Meta' text on connected Meta-family. Brand Voice tab AI test returned a Hinglish reply in ~5s; save-bv toast confirmed. Campaigns tab shows 5 campaigns sorted by ROAS descending (4.87→2.83), top one highlighted with 🏆. No critical or blocking bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Settings → Team invite success modal", "issues": ["The success screen auto-closes very quickly (or the modal title still says 'Invite team member' instead of an explicit success title). The temp password is visible only briefly. Consider keeping the modal open until user clicks Done and changing the title to 'Member added'."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_3.json"],
+  "action_items": [
+    "OPTIONAL polish: in Settings → Team invite success view, set modal title to 'Invitation sent' so OWNER clearly sees the temp-password screen — currently the modal can dismiss before the user copies the password if the Done button is accidentally clicked.",
+    "OPTIONAL: backend GET /api/billing/change-plan response could include the new expires_at in body so the UI does not have to re-fetch (current implementation does a fresh GET, which works fine, just a nit).",
+    "OPTIONAL: Onboarding builder Save button — show a toast on success/failure consistently (currently the success toast did appear but my first headless run missed it due to short polling window; works in normal use)."
+  ],
+  "critical_code_review_comments": [
+    "Settings.js (256 LOC): Profile/Team/Billing/Webhooks are 4 sub-components in one file — readable, but if this grows further, consider splitting into /pages/settings/{Profile,Team,Billing,Webhooks}.js.",
+    "Settings.js Profile defaultValue on 'Your name' input — uses defaultValue but no onChange and no save handler for user name; appears intentional (only agency-name + brand color are persisted via PUT /agency). Either wire it up or make the inputs visibly readOnly to set user expectations.",
+    "ClientSetup.js ClientChannels.connect() does not validate that mandatory credential fields are filled before PUT /integrations/{id} — empty config would still mark the channel ACTIVE. Consider basic required-field validation.",
+    "Clients.js ClientDrawer + ClientChannels both fetch /clients/{id} independently on tab change → 2 round-trips when opening Channels tab. Could share state via prop.",
+    "Onboarding.js add/remove field uses array index as React key — re-rendering can cause input focus loss on insertion. Use the field.id as key.",
+    "Settings.js Team.remove uses window.confirm — works, but inconsistent with the rest of the app's Modal-based confirmations."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend-only per request; main agent already verified backend)", "frontend": "100% on tested flows — NAV, Onboarding form CRUD, Settings 4 tabs incl. Profile save/Team invite/Billing switch/Webhooks, Clients drawer 4 tabs incl. Channels list + Brand Voice + AI test + Campaigns sorted-by-ROAS with trophy"},
+  "test_credentials": "demo@conicorn.app / conicorn123 (OWNER role)",
+  "seed_data_creation": "Created via UI: 1 invited team member 'TEST_Invite User' (test_invite_97473@example.com, MEMBER) — temp password screen confirmed visible. Billing plan was toggled Growth→Starter→Growth (now Growth, renews 18 Jul 2026).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Live preview cold-load takes 6-9s — always wait_for_selector('[data-testid=\"nav-dashboard\"]') after login. For Billing switch verification, wait_for_selector('[data-testid=\"select-plan-{OLD_CURRENT}\"]') after click (the OLD current's switch button re-appears after the new plan becomes current). For AI test, allow up to 25s. The demo agency's onboarding-template has 14 field rows by default. Settings → Team invite modal auto-shows success screen (with temp_password) only after send-invite — the Done button must be clicked to close; do NOT close modal too early or you miss the temp password.",
+  "rca_of_the_issue": "No bugs. One earlier intermittent observation (button still present after plan-switch) was a stale React state read in my own test script — confirmed in repeat run that current_plan + expires_at update correctly, the 'Current' badge moves, the 'Switch to X' button disappears on the newly-current card and reappears on the previously-current one, and toast 'Plan updated · renews in 30 days' fires."
+}
